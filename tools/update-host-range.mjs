@@ -59,10 +59,12 @@ function fetchVersions(packageName) {
 //   0.2.1-rc.2  本机全局 `dsh` CLI 的版本，也是 CI 里
 //               `npm install -g @deepseek-ai/dsh` 装到的 dist-tag latest；
 //               所有离线套件、build-gate 都在它上面跑
+//   0.3.0-rc.5  DSH 0.3 线的候选版（dist-tag next）；SpaceRelay fork 的适配目标，
+//               声明的下界 `>=0.1.5` 在 includePrerelease 语义下放行它
 //
 // 加版本前先问：哪个 job / 哪次实测证明本插件在它上面跑起来了？没有证据就不加，
 // 这一行是账本，不是愿望清单。
-const VALIDATED_ON = ["0.2.1-rc.2"];
+const VALIDATED_ON = ["0.2.1-rc.2", "0.3.0-rc.5"];
 
 const manifest = JSON.parse(readFileSync(`${REPO_ROOT}package.json`, "utf8"));
 const universe = fetchVersions(UNIVERSE_PACKAGE);

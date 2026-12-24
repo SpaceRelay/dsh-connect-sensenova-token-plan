@@ -104,6 +104,7 @@ export const SUITES = Object.freeze([
   { name: "silent-catch.test.mjs", kind: "suite", note: "source hygiene: every statement-less catch explains itself" },
   { name: "host-range.test.mjs", kind: "suite", note: "peer range × version universe alignment (golden, zero install)" },
   { name: "market-entry.test.mjs", kind: "suite", note: "the submission copy vs a mirror of the market's entry rules (js-yaml, zero network)" },
+  { name: "image-budgets.test.mjs", kind: "suite", note: "provider image budget row carries requestImageBudgetCount (0.10.2)" },
 
   // ── the five gate files. Not *.test.mjs, so the three-way roster pin
   //    exempts them (same exemption e2e-gate has always had) — but they are

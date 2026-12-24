@@ -93,6 +93,38 @@ function fail(name, error) {
 
   // 非对象 / null 安全。
   check("reclassifyFinish safe on null", reclassifyFinish(null) === null);
+
+  // 小浣熊风控（200109 / 非官方客户端 / 账号已临时限制）归入账户级不可重试码，
+  // 不再按限频重试。三种措辞都要命中，且不能改写原始 message。
+  for (const message of ["200109", "非官方客户端", "账号已临时限制"]) {
+    const restricted = {
+      type: "finish",
+      reason: { kind: "error", failure: { code: CODE.QUOTA, message } }
+    };
+    const out = reclassifyFinish(restricted);
+    check(`reclassifyFinish maps restriction "${message}" to ACCOUNT_QUOTA`,
+      out !== restricted && out.reason.failure.code === CODE.ACCOUNT_QUOTA, JSON.stringify(out?.reason?.failure));
+    check(`reclassifyFinish keeps restriction message "${message}"`,
+      out.reason.failure.message === message);
+    check(`reclassifyFinish does not mutate restriction "${message}"`,
+      restricted.reason.failure.code === CODE.QUOTA);
+  }
+
+  // 普通账户额度错误不误伤：既不是限制措辞也不是限频措辞时原样放行。
+  const otherAccount = {
+    type: "finish",
+    reason: { kind: "error", failure: { code: CODE.ACCOUNT_QUOTA, message: "account suspended" } }
+  };
+  check("reclassifyFinish leaves unrelated ACCOUNT_QUOTA alone",
+    reclassifyFinish(otherAccount) === otherAccount);
+
+  // 非 error finish 即使带限制措辞也不改。
+  const abortedRestricted = {
+    type: "finish",
+    reason: { kind: "aborted", failure: { code: "ABORTED", message: "200109" } }
+  };
+  check("reclassifyFinish ignores restriction text on aborted finish",
+    reclassifyFinish(abortedRestricted) === abortedRestricted);
 }
 
 // --- 3. reclassifyStream: 整条流逐 chunk 纠正 ------------------------------

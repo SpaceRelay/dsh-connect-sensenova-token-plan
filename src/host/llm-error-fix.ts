@@ -266,6 +266,15 @@ export function reclassifyFinish(chunk: unknown): unknown {
   if (!isErrorFinish(chunk)) return chunk;
   const errorChunk = chunk as ErrorFinishChunk;
   const reason = errorChunk.reason;
+  // raccoon-restriction-guard: 上游账号风控(200109 非官方客户端访问)归入账户级不可重试码，
+  // 否则 DSH 按 RATE_LIMIT 连试 8 次，等于在封禁窗口里继续放大调用量。
+  const restrictionFailure = reason?.failure;
+  if (typeof restrictionFailure?.message === "string" && /200109|非官方客户端|账号已临时限制/.test(restrictionFailure.message)) {
+    return {
+      ...errorChunk,
+      reason: { ...reason, failure: { ...restrictionFailure, code: CODE.ACCOUNT_QUOTA } }
+    };
+  }
   const failure = reason?.failure;
   if (failure === undefined || !shouldReclassifyQuotaToRate(failure)) return chunk;
   // 纠正为 RATE_LIMIT：保留 message，仅改 code 以驱动 peer 的退避重试。

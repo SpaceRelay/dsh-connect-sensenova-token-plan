@@ -43,12 +43,13 @@ type FsService = { processPathFromHostPath?: (hostPath: string) => unknown };
  * the per-image byte ceiling binds instead and the pixel budget is lowered to
  * keep an image inside it.
  * @param {number} [requestImagePixelBudget] - override for the pixel budget.
- * @returns {{maxRequestImageBytes: number, requestImagePixelBudget: number,
- *   requestImageMaxBytes: number}} the profile's image budget row.
+ * @returns {{maxRequestImageBytes: number, requestImageBudgetCount: number,
+ *   requestImagePixelBudget: number, requestImageMaxBytes: number}} the profile's image budget row.
  */
 export function imageBudgets(requestImagePixelBudget = DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET) {
   return {
     maxRequestImageBytes: 20_971_520,
+    requestImageBudgetCount: 20,
     requestImagePixelBudget,
     requestImageMaxBytes: 1_048_576
   };

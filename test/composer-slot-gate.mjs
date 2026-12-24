@@ -6,7 +6,7 @@
  * §6.3 已裁定对话框用量显示走 opencode-go 形态：在 `conversation.input.right`
  * 座席注册用量胶囊，用 `useProjection("modelSelection")` 判当前会话所选模型的
  * provider 归属。字节级验证只证明了本机一个 DSH 版本（0.2.0-rc.1），而本插件的
- * peer 范围是 `>=0.1.5 <0.3`——上游某版本一旦移除该槽位、或把 projection 改成
+ * peer 范围是 `>=0.1.5`（只设下界）——上游某版本一旦移除该槽位、或把 projection 改成
  * 非严格注入，胶囊就静默落不了地。本节钉的就是这条契约在本机**可解析的每个
  * DSH client 副本**上都不漂移。
  *

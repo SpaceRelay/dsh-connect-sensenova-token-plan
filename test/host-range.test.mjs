@@ -179,22 +179,32 @@ check(
   check("the range admits every host this build was validated on", refused.length === 0, refused.join("; "));
 }
 
-// --- 6. 0.x 之外不外泄 ----------------------------------------------------
+// --- 6. 下界以下不外泄（不设上界） ----------------------------------------
 
-// 上限一律写 `<0.3`（desugar 成 `<0.3.0-0`）。跨 minor 是 ABI 断裂线，收进来就等于宣称
-// 「下一代会跑」而没有一行验证。
+// SpaceRelay fork 起 peer 范围只保留下界（`>=0.1.5`），0.3 线及以后的运行时不再被声明
+// 挡在门外。下界以下（0.1.5 之前、0.1.5 自己的预发布）仍必须被拒。
 {
   const leaked = [];
-  for (const probe of ["0.3.0", "1.0.0"]) {
+  for (const probe of ["0.1.0-rc.2", "0.1.5-alpha.1", "0.1.5-rc.1"]) {
     for (const [name, entry] of Object.entries(peers)) {
       if ((entry.admitted ?? []).includes(probe)) leaked.push(`${name} 放行了 ${probe}`);
     }
   }
-  check("nothing outside the 0.x line sneaks in", leaked.length === 0, leaked.join("; "));
+  check("nothing below the floor sneaks in", leaked.length === 0, leaked.join("; "));
 
   // 反向活性证明：若范围塌成只拒，上一条会恒真而毫无意义。
   const anyAdmitted = Object.values(peers).some((entry) => (entry.admitted ?? []).some((v) => v.startsWith("0.2.")));
   check("some 0.2.x is admitted, so the refusal above is not vacuous", anyAdmitted);
+
+  // 不设上界的活性：golden 宇宙里 0.3 线及之后的版本必须被放行（0.1.5 起无上界）。
+  const later = ["0.3.0-rc.5", "0.4.0-alpha.1"];
+  const refusedLater = [];
+  for (const probe of later) {
+    for (const [name, entry] of Object.entries(peers)) {
+      if (!(entry.admitted ?? []).includes(probe)) refusedLater.push(`${name} 拒绝 ${probe}`);
+    }
+  }
+  check("the open range admits 0.3 and later releases", refusedLater.length === 0, refusedLater.join("; "));
 }
 
 // --- 7. 比较器与宿主真正在用的 semver 对拍 -------------------------------

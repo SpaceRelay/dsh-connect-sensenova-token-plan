@@ -1,8 +1,8 @@
 <h1 align="center">dsh-connect-sensenova-token-plan</h1>
 
-<p align="center"><b>把商汤（SenseNova）接进 DSH 的 Plugins 页插件卡，并在会话输入框实时显示积分额度与用量胶囊。</b></p>
+<p align="center"><b>把商汤（SenseNova）接进 DSH 的 Plugins 页插件卡，并在会话输入框实时显示积分额度与用量胶囊。</b><br>SpaceRelay 自用维护的 fork（上游 <a href="https://github.com/eghrhegpe/dsh-connect-sensenova-token-plan">eghrhegpe</a>）：适配 DSH 0.3.0-rc.5 / 0.4.0-alpha.1，peer 只设下界 <code>&gt;=0.1.5</code>，包名不变。</p>
 
-<p align="center"><a href="#安装">安装</a> · <a href="#它是怎么工作的">工作原理</a> · <a href="CHANGELOG.md">更新日志</a> · <a href="https://github.com/eghrhegpe/dsh-connect-sensenova-token-plan/issues">问题反馈</a></p>
+<p align="center"><a href="#安装">安装</a> · <a href="#它是怎么工作的">工作原理</a> · <a href="CHANGELOG.md">更新日志</a> · <a href="https://github.com/SpaceRelay/dsh-connect-sensenova-token-plan/issues">问题反馈</a></p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/dsh-connect-sensenova-token-plan"><img src="https://img.shields.io/npm/v/dsh-connect-sensenova-token-plan?style=flat-square&label=npm&color=cb3837" alt="npm version"></a> <a href="https://www.npmjs.com/package/dsh-connect-sensenova-token-plan"><img src="https://img.shields.io/npm/d18m/dsh-connect-sensenova-token-plan?style=flat-square&label=downloads&color=cb3837" alt="npm downloads"></a> <a href="https://github.com/eghrhegpe/dsh-connect-sensenova-token-plan/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/eghrhegpe/dsh-connect-sensenova-token-plan/ci.yml?branch=main&style=flat-square&label=tests" alt="test status"></a>
@@ -17,7 +17,7 @@
 
 后台另有 429 自愈：限频被误判为"额度耗尽"时在 Host 侧纠正回退避重试，模型不会无端"消失"。
 
-> **AI 协作会话请先读 [AGENTS.md](https://github.com/eghrhegpe/dsh-connect-sensenova-token-plan/blob/master/AGENTS.md)**——验证入口、红线与文档地图都在那里；过程文档与提交历史本身就是本仓库工作面的一部分。
+> **AI 协作会话请先读 [AGENTS.md](https://github.com/SpaceRelay/dsh-connect-sensenova-token-plan/blob/main/AGENTS.md)**——验证入口、红线与文档地图都在那里；过程文档与提交历史本身就是本仓库工作面的一部分。
 > 三个常被外部审读问起的疑问，预答在这里：
 > - `lib/` 与根 `client.js` 是**构建产物、不入库**：由 `prepare` 在安装时现场构建；`github:` 直装需先把本插件加进 `~/.dsh/profiles/<profile>/pnpm-workspace.yaml` 的 `allowBuilds`（未批准报 `ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`，pnpm 会打印要加的那行——见安装节）
 > - `docs/sensenova-api-reference/` 是商汤**官方文档的本地容器**，逐文件出处与许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)

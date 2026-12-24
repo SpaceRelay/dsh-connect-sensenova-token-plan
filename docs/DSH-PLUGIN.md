@@ -24,7 +24,7 @@ DSH 插件是一段在 **Host**（桌面版或 `dsh web`）进程内运行的代
 ```jsonc
 {
   "name": "dsh-connect-sensenova-token-plan",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "main": "./lib/index.js",              // Host 半边入口：src/host/*.ts 经 tsdown 打成的单条 bundle
   "icon": "./icon.svg",                  // Plugins 页插件卡图标：必须是清单目录内的相对路径，
                                         // SVG/PNG/JPEG/WebP 且 ≤256 KiB（读取端硬校验，超限即报元数据错误）
@@ -46,7 +46,7 @@ DSH 插件是一段在 **Host**（桌面版或 `dsh web`）进程内运行的代
     "build": "tsdown -c tsdown.config.mjs",        // 重建 lib/index.js + 根 client.js
     "build:client": "tsdown -c tsdown.config.mjs",
     "prepack": "npm run build",                    // 发布前自动重建产物
-    "test": "node test/run-all.mjs",               // 全量离线套件：27 套件 + 4 门禁，跑完汇总、失败项逐个点名（名册见 test/suites.mjs）
+    "test": "node test/run-all.mjs",               // 全量离线套件 + 门禁，跑完汇总、失败项逐个点名（名册见 test/suites.mjs）
     "test:list": "node test/run-all.mjs --list",   // 只列名册不执行
     "test:live": "node test/live-jwks.test.mjs",
     "test:live:contract": "node test/live-contract.mjs",
@@ -68,21 +68,21 @@ DSH 插件是一段在 **Host**（桌面版或 `dsh web`）进程内运行的代
   },
   "peerDependencies": {                 // 运行时由 Host 提供，不随包安装
     "@deepseek-ai/cordis": ">=4.0.2 <5.0.0",
-    "@deepseek-ai/dsh-client-locale": ">=0.1.5 <0.3",
-    "@deepseek-ai/dsh-client-ui-layout": ">=0.1.5 <0.3",
-    "@deepseek-ai/dsh-client-ui-renderer": ">=0.1.5 <0.3",
-    "@deepseek-ai/dsh-credentials": ">=0.1.5 <0.3",
-    "@deepseek-ai/dsh-home-paths": ">=0.1.5 <0.3",
-    "@deepseek-ai/dsh-host-webserver": ">=0.1.5 <0.3",
-    "@deepseek-ai/dsh-llm": ">=0.1.5 <0.3",
-    "@deepseek-ai/dsh-llm-pi-ai": ">=0.1.5 <0.3",
-    "@deepseek-ai/dsh-settings": ">=0.1.5 <0.3",
-    "@deepseek-ai/dsh-tools": ">=0.1.5 <0.3",
+    "@deepseek-ai/dsh-client-locale": ">=0.1.5",
+    "@deepseek-ai/dsh-client-ui-layout": ">=0.1.5",
+    "@deepseek-ai/dsh-client-ui-renderer": ">=0.1.5",
+    "@deepseek-ai/dsh-credentials": ">=0.1.5",
+    "@deepseek-ai/dsh-home-paths": ">=0.1.5",
+    "@deepseek-ai/dsh-host-webserver": ">=0.1.5",
+    "@deepseek-ai/dsh-llm": ">=0.1.5",
+    "@deepseek-ai/dsh-llm-pi-ai": ">=0.1.5",
+    "@deepseek-ai/dsh-settings": ">=0.1.5",
+    "@deepseek-ai/dsh-tools": ">=0.1.5",
     "@deepseek-ai/schemastery": "^3.18.2",
     "@earendil-works/pi-ai": "^0.85.1"
     // 上列全部 peer 均在 peerDependenciesMeta 中标 optional：Host 缺哪个服务，对应模块就缺席，不拖垮宿主
   },
-  "engines": { "node": "^22.19.0 || >=24.0.0" }
+  "engines": { "node": "^22.19.0 || >=24.0.0", "dsh": ">=0.1.5" }
 }
 ```
 

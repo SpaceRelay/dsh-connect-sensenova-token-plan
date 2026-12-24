@@ -99,7 +99,7 @@ jobs:
       # --legacy-peer-deps is
       # mandatory — the plugin's peerDependencies are Host-runtime packages, and
       # a range install of them cannot succeed anyway (their published `latest`
-      # tags are prereleases, which `>=0.1.5 <0.3` does not match under npm's
+      # tags are prereleases, which a bounded peer range would not match under npm's
       # default semver rules).
       - name: Install dev dependencies (tsdown/typescript/jscpd, for the build-shaped gates)
         run: npm install --legacy-peer-deps --no-audit --no-fund
