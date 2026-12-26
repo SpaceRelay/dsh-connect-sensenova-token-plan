@@ -2,7 +2,7 @@
 
 这份文档解释「`dsh-connect-sensenova-token-plan` 是一个 **DeepSeek Harness（DSH）插件**，它如何被 Host 加载、bundle 长什么样、和 Host 以及其它插件（如 `dsh-connect-qoder`）是同一套机制」。它是插件层面的总览，内部细节请看 [ARCHITECTURE.md](./ARCHITECTURE.md)。
 
-> 范本参照：`~/.dsh/fork/dsh-connect-qoder` 的 README——它把「这是一个 DSH 插件、如何被加载、bundle 结构、测试门禁」写得极完整。本插件与之共用同一套 DSH 插件协议（Loader 条目、`cordis.patch.yml`、客户端注入、`peerDependencies` 由 Host 提供），区别只在功能域。
+> 范本参照：兄弟仓 `dsh-connect-qoder` 的 README——它把「这是一个 DSH 插件、如何被加载、bundle 结构、测试门禁」写得极完整。本插件与之共用同一套 DSH 插件协议（Loader 条目、`cordis.patch.yml`、客户端注入、`peerDependencies` 由 Host 提供），区别只在功能域。
 
 ---
 
@@ -168,4 +168,4 @@ plugin_manager { action: "install_bundle", target: "dsh-connect-sensenova-token-
 - [SETUP.md](./SETUP.md) — 安装、配置字段、重启注意事项
 - [SENSENOVA-API.md](./SENSENOVA-API.md) — 商汤接口全集
 - [PITFALLS.md](./PITFALLS.md) — 真实踩坑（含 DSH 加载 / 重启 / 同源 / peer 依赖相关）
-- 范本：`~/.dsh/fork/dsh-connect-qoder/README.md`（DSH 插件 README 的参考写法）
+- 范本：兄弟仓 `dsh-connect-qoder` 的 `README.md`（DSH 插件 README 的参考写法）

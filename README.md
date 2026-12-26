@@ -4,11 +4,6 @@
 
 <p align="center"><a href="#安装">安装</a> · <a href="#它是怎么工作的">工作原理</a> · <a href="CHANGELOG.md">更新日志</a> · <a href="https://github.com/SpaceRelay/dsh-connect-sensenova-token-plan/issues">问题反馈</a></p>
 
-<p align="center">
-  <a href="https://www.npmjs.com/package/dsh-connect-sensenova-token-plan"><img src="https://img.shields.io/npm/v/dsh-connect-sensenova-token-plan?style=flat-square&label=npm&color=cb3837" alt="npm version"></a> <a href="https://www.npmjs.com/package/dsh-connect-sensenova-token-plan"><img src="https://img.shields.io/npm/d18m/dsh-connect-sensenova-token-plan?style=flat-square&label=downloads&color=cb3837" alt="npm downloads"></a> <a href="https://github.com/eghrhegpe/dsh-connect-sensenova-token-plan/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/eghrhegpe/dsh-connect-sensenova-token-plan/ci.yml?branch=main&style=flat-square&label=tests" alt="test status"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/eghrhegpe/dsh-connect-sensenova-token-plan?style=flat-square" alt="MIT license"></a> <a href="https://github.com/eghrhegpe/dsh-connect-sensenova-token-plan/stargazers"><img src="https://img.shields.io/github/stars/eghrhegpe/dsh-connect-sensenova-token-plan?style=flat-square" alt="GitHub stars"></a> <a href="https://dshfind.com/plugins/eghrhegpe/dsh-connect-sensenova-token-plan"><img src="https://dshfind.com/api/badge/eghrhegpe/dsh-connect-sensenova-token-plan" alt="dshfind plugin"></a>
-</p>
-
 把商汤接进 DSH 的 **Plugins 页**插件卡，另在会话输入框右侧常驻一颗用量胶囊。三个 tab 按使用顺序排列：
 
 - **积分额度**——登录一次，实时查看积分余额、额度窗口与每模型消耗，令牌自动续期，之后无需再管；
@@ -17,17 +12,17 @@
 
 后台另有 429 自愈：限频被误判为"额度耗尽"时在 Host 侧纠正回退避重试，模型不会无端"消失"。
 
-> **AI 协作会话请先读 [AGENTS.md](https://github.com/SpaceRelay/dsh-connect-sensenova-token-plan/blob/main/AGENTS.md)**——验证入口、红线与文档地图都在那里；过程文档与提交历史本身就是本仓库工作面的一部分。
+> **AI 协作会话请先读 [AGENTS.md](AGENTS.md)**——验证入口、红线与文档地图都在那里；过程文档与提交历史本身就是本仓库工作面的一部分。
 > 三个常被外部审读问起的疑问，预答在这里：
 > - `lib/` 与根 `client.js` 是**构建产物、不入库**：由 `prepare` 在安装时现场构建；`github:` 直装需先把本插件加进 `~/.dsh/profiles/<profile>/pnpm-workspace.yaml` 的 `allowBuilds`（未批准报 `ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`，pnpm 会打印要加的那行——见安装节）
 > - `docs/sensenova-api-reference/` 是商汤**官方文档的本地容器**，逐文件出处与许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 > - 本仓库由 AI 协作开发，其提交历史里的过程痕迹是工作方式的一部分，不是疏漏
 >
-> **分发面**：npm 包只含 `package.json#files` 那 10 项（`lib/`、`client.js`、`icon.svg`、`locale/`、
-> `cordis.patch.yml`、`README.md`、`CHANGELOG.md`、`THIRD_PARTY_NOTICES.md`、`LICENSE`、
-> `screenshots.json`）。`docs/`、`AGENTS.md`、`src/`、`test/`、`assets/` **不在包里**——registry
-> 页面上点 `docs/…` 会 404、写相对路径的截图会裂，所以本文的截图一律是
-> `raw.githubusercontent.com` 绝对地址，细则链接请到 GitHub 仓库看。
+> **分发面**：本 fork 的自用改动在 SpaceRelay 的 `dsh-0.3` 分支；当前本机 `desktop` profile 以本地 `link:` 指向本仓，
+> 不走 npm。npm 上同名包仍是上游发布，不含这里的 0.3 适配。`package.json#files` 白名单只含那 10 项
+> （`lib/`、`client.js`、`icon.svg`、`locale/`、`cordis.patch.yml`、`README.md`、`CHANGELOG.md`、
+> `THIRD_PARTY_NOTICES.md`、`LICENSE`、`screenshots.json`）；`docs/`、`AGENTS.md`、`src/`、`test/`、
+> `assets/` 只在 fork 仓库里。本文截图使用该分支的 `raw.githubusercontent.com` 绝对地址，查看时需联网。
 
 ## ① 积分额度
 
@@ -37,7 +32,7 @@
 - **模型清单**：套餐覆盖 vs 当前 Key 实际能调，一眼看出哪些模型需要开通
 - **每模型消耗**：近 N 小时各模型积分排名，"烧分大户"一目了然
 
-![「积分额度」tab](https://raw.githubusercontent.com/eghrhegpe/dsh-connect-sensenova-token-plan/master/assets/panel-credit.png)
+![「积分额度」tab](https://raw.githubusercontent.com/SpaceRelay/dsh-connect-sensenova-token-plan/dsh-0.3/assets/panel-credit.png)
 
 首次使用在「连接商汤控制台」填一次账号和密码，之后令牌自动续期。
 - 登录失败时表单会直接显示商汤返回的原因（含「3 次错误锁 15 分钟」这类平台硬规则）；
@@ -51,7 +46,7 @@
 - **出图工具**：Host 给 agent 注册工具 `sensenova_draw_image`；模型由 catalog 的 `output_modalities` 结构化判定。
 - 开关、勾选与出图模型偏好都在面板热生效，无需重启**——**出图工具本身也在同一会话内随即挂载/卸载。细节见 [docs/SETUP.md](docs/SETUP.md) §4 与 [docs/PROVIDER-HOT-RELOAD.md](docs/PROVIDER-HOT-RELOAD.md)。
 
-![「接入 API」tab](https://raw.githubusercontent.com/eghrhegpe/dsh-connect-sensenova-token-plan/master/assets/panel-API-provider.png)
+![「接入 API」tab](https://raw.githubusercontent.com/SpaceRelay/dsh-connect-sensenova-token-plan/dsh-0.3/assets/panel-API-provider.png)
 
 ## ③ 小浣熊（可选，默认关）
 
@@ -62,7 +57,7 @@
 - 每个模型带**上下文窗口 / 最大输出**与积分倍率（`free` / `×0.75` 这类，由网关目录声明；目录没给就不显示，不猜）
 - **联网搜索**（默认关）：开启后 DSH 的 `web_search` 工具后端换成小浣熊托管的 MCP，复用小浣熊凭据，无需再单独配搜索端点 key
 
-![「小浣熊」tab](https://raw.githubusercontent.com/eghrhegpe/dsh-connect-sensenova-token-plan/master/assets/panel-xiaohuanxiong.png)
+![「小浣熊」tab](https://raw.githubusercontent.com/SpaceRelay/dsh-connect-sensenova-token-plan/dsh-0.3/assets/panel-xiaohuanxiong.png)
 
 ## 输入框用量胶囊
 
@@ -73,7 +68,7 @@
 - 套餐名前缀（`商汤 · ` / `浣熊 · `）说明下面的数字属于哪套额度
 - 网关多了新模型时，小浣熊档的读数后面会挂一段 `· N 新模型`（名字在 tooltip 里，最多三个，7 天后自行消失）。这里的「新」是**本机第一次见到它**，不是上游的上架时间——网关目录没有这个字段；首次安装时整张名单按「早就见过」记，不会全报成新的
 
-![输入框用量胶囊与展开的额度卡](https://raw.githubusercontent.com/eghrhegpe/dsh-connect-sensenova-token-plan/master/assets/sensenova-usage-capsule.png)
+![输入框用量胶囊与展开的额度卡](https://raw.githubusercontent.com/SpaceRelay/dsh-connect-sensenova-token-plan/dsh-0.3/assets/sensenova-usage-capsule.png)
 
 ## 边界
 
@@ -83,16 +78,19 @@
 
 ## 安装
 
-1. 在 DSH「插件」页搜索 `dsh-connect-sensenova-token-plan` 点击安装，或运行：
+本机 `desktop` profile 的依赖以本地 `link:` 指向本仓，装的是本地 fork 0.10.2；Host 直接加载本仓构建出的 `lib/` 与 `client.js`。`web` profile 已清空，不装本插件。新机器或重新登记时，仓库已构建则用本地 link，也可从 fork 的 GitHub 源（分支 `dsh-0.3`）安装：
 
-   ```powershell
-   dsh plugin --profile web add dsh-connect-sensenova-token-plan       # Web 端
-   dsh plugin --profile desktop add dsh-connect-sensenova-token-plan  # 桌面端
-   ```
-   > **`github:` 直装**若报 `ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`：把 pnpm 打印的 `allowBuilds:` 那行加进 `~/.dsh/profiles/<profile>/pnpm-workspace.yaml`（桌面端即 `~/.dsh/profiles/desktop/pnpm-workspace.yaml`），再重试——`prepare` 现场构建 `lib/` 与根 `client.js`。
-2. **完全退出 DSH（含托盘）再启动**。
+```powershell
+# 本机已有仓库并已构建：本地 link
+dsh plugin --profile desktop add "<本仓库路径>"
+# 或从 fork 的 GitHub 源安装
+dsh plugin --profile desktop add github:SpaceRelay/dsh-connect-sensenova-token-plan#dsh-0.3
+```
 
-3. 打开 DSH 的 **Plugins 页**，找到本插件的插件卡（面板是页内的内联卡片，**不在侧边栏**）。
+从 GitHub 直装时，若报 `ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`：把 pnpm 打印的 `allowBuilds:` 那行加进 `~/.dsh/profiles/<profile>/pnpm-workspace.yaml`（桌面端即 `~/.dsh/profiles/desktop/pnpm-workspace.yaml`），再重试——`prepare` 会现场构建 `lib/` 与根 `client.js`。不要用 npm 上的同名上游包代替这个 fork。
+
+- **完全退出 DSH（含托盘）再启动**。
+- 启动后打开 DSH 的 **Plugins 页**，找到本插件的插件卡（面板是页内的内联卡片，**不在侧边栏**）。
 
 找不到入口，或从局域网 IP 打开时面板报 `forbidden`？见 [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) D 节。
 
