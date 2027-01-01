@@ -78,7 +78,7 @@
 
 ## 安装
 
-本机 `desktop` profile 的依赖以本地 `link:` 指向本仓，装的是本地 fork 0.10.3；Host 直接加载本仓构建出的 `lib/` 与 `client.js`。`web` profile 已清空，不装本插件。新机器或重新登记时，仓库已构建则用本地 link，也可从 fork 的 GitHub 源（分支 `dsh-0.3`）安装：
+本机 `desktop` profile 的依赖以本地 `link:` 指向本仓，装的是本地 fork 0.10.4；Host 直接加载本仓构建出的 `lib/` 与 `client.js`。`web` profile 已清空，不装本插件。新机器或重新登记时，仓库已构建则用本地 link，也可从 fork 的 GitHub 源（分支 `dsh-0.3`）安装：
 
 ```powershell
 # 本机已有仓库并已构建：本地 link

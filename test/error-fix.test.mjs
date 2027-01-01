@@ -94,21 +94,88 @@ function fail(name, error) {
   // 非对象 / null 安全。
   check("reclassifyFinish safe on null", reclassifyFinish(null) === null);
 
-  // 小浣熊风控（200109 / 非官方客户端 / 账号已临时限制）归入账户级不可重试码，
-  // 不再按限频重试。三种措辞都要命中，且不能改写原始 message。
-  for (const message of ["200109", "非官方客户端", "账号已临时限制"]) {
-    const restricted = {
-      type: "finish",
-      reason: { kind: "error", failure: { code: CODE.QUOTA, message } }
-    };
-    const out = reclassifyFinish(restricted);
-    check(`reclassifyFinish maps restriction "${message}" to ACCOUNT_QUOTA`,
-      out !== restricted && out.reason.failure.code === CODE.ACCOUNT_QUOTA, JSON.stringify(out?.reason?.failure));
-    check(`reclassifyFinish keeps restriction message "${message}"`,
-      out.reason.failure.message === message);
-    check(`reclassifyFinish does not mutate restriction "${message}"`,
-      restricted.reason.failure.code === CODE.QUOTA);
+  // 小浣熊账号风控（200108 / 200109 / 上游中文措辞）必须快失败，同时让 DSH
+  // 原样显示上游说明。用 UNKNOWN，不能换成会被 UI 替换文案的 QUOTA 系码。
+  // peer 见到 HTTP 429 或 rate_limit_error 会先判 RATE_LIMIT；无论进来的是
+  // 可重试的 RATE_LIMIT、被抢判的 QUOTA，还是已是 UNKNOWN，出口都只能是它。
+  const riskMessages = [
+    "200109",
+    "非官方客户端",
+    "账号已临时限制",
+    "200108",
+    '429: {"error":{"code":200108,"type":"rate_limit_error"}}',
+    '429: {"code":200109,"message":"检测到异常调用或非官方客户端访问，账号已临时限制使用 [200109]","type":"rate_limit_error"}',
+    "检测到当前账号存在异常调用",
+    "触发账号风控，请稍后再试"
+  ];
+  for (const message of riskMessages) {
+    for (const initialCode of [CODE.QUOTA, CODE.RATE_LIMIT]) {
+      const restricted = {
+        type: "finish",
+        reason: { kind: "error", failure: { code: initialCode, message } }
+      };
+      const out = reclassifyFinish(restricted);
+      check(`reclassifyFinish maps ${initialCode} restriction "${message.slice(0, 40)}" to UNKNOWN`,
+        out !== restricted && out.reason.failure.code === CODE.UNKNOWN, JSON.stringify(out?.reason?.failure));
+      check(`reclassifyFinish keeps restriction message "${message.slice(0, 40)}"`,
+        out.reason.failure.message === message);
+      check(`reclassifyFinish does not mutate ${initialCode} restriction "${message.slice(0, 40)}"`,
+        restricted.reason.failure.code === initialCode);
+    }
   }
+
+  // 已经由宿主判为 UNKNOWN 的风控错误保持幂等，不反复造新对象。
+  const alreadyUnknown = {
+    type: "finish",
+    reason: { kind: "error", failure: { code: CODE.UNKNOWN, message: "账号已临时限制 [200109]" } }
+  };
+  check("reclassifyFinish leaves already-UNKNOWN restriction alone",
+    reclassifyFinish(alreadyUnknown) === alreadyUnknown);
+
+  // 数字码必须整词命中：更长的请求号里恰好含这六位数字，不算风控。
+  const numericNearMiss = {
+    type: "finish",
+    reason: { kind: "error", failure: { code: CODE.RATE_LIMIT, message: "request id 12001089 failed" } }
+  };
+  check("reclassifyFinish does not treat a longer numeric id as risk control",
+    reclassifyFinish(numericNearMiss) === numericNearMiss);
+
+  // 200103 并发槽限流：错误体没有 429 / rate limit 字样时 peer 可能归为普通
+  // 失败，这里改判 RATE_LIMIT 让退避重试生效；保留原文且不改输入对象。
+  const limiterMessages = [
+    '{"code":200103,"message":"limiter_request_error","details":"request exceed max time, retry after:0s"}',
+    '429: {"code":200103,"message":"limiter_request_error","details":"request exceed max time, retry after:0s"}',
+    "limiter_request_error"
+  ];
+  for (const message of limiterMessages) {
+    for (const initialCode of ["PI_AI_ERROR", CODE.UNKNOWN, CODE.QUOTA]) {
+      const limited = {
+        type: "finish",
+        reason: { kind: "error", failure: { code: initialCode, message } }
+      };
+      const out = reclassifyFinish(limited);
+      check(`reclassifyFinish maps ${initialCode} limiter "${message.slice(0, 40)}" to RATE_LIMIT`,
+        out !== limited && out.reason.failure.code === CODE.RATE_LIMIT, JSON.stringify(out?.reason?.failure));
+      check(`reclassifyFinish keeps limiter message "${message.slice(0, 40)}"`,
+        out.reason.failure.message === message);
+      check(`reclassifyFinish does not mutate ${initialCode} limiter "${message.slice(0, 40)}"`,
+        limited.reason.failure.code === initialCode);
+    }
+    const alreadyRateLimit = {
+      type: "finish",
+      reason: { kind: "error", failure: { code: CODE.RATE_LIMIT, message } }
+    };
+    check(`reclassifyFinish leaves already-RATE_LIMIT limiter "${message.slice(0, 40)}" alone`,
+      reclassifyFinish(alreadyRateLimit) === alreadyRateLimit);
+  }
+
+  // 同类数字码边界：200103 后面还有数字时不算并发槽限流。
+  const limiterNearMiss = {
+    type: "finish",
+    reason: { kind: "error", failure: { code: "PI_AI_ERROR", message: "upstream trace 2001030" } }
+  };
+  check("reclassifyFinish does not treat a longer numeric id as limiter",
+    reclassifyFinish(limiterNearMiss) === limiterNearMiss);
 
   // 普通账户额度错误不误伤：既不是限制措辞也不是限频措辞时原样放行。
   const otherAccount = {

@@ -54,6 +54,8 @@ const BASE_URL = "https://token.sensenova.cn/v1";
       !codes.includes(QUOTA_CODES.quota), JSON.stringify(codes));
     check("retryableCodes EXCLUDES ACCOUNT_QUOTA",
       !codes.includes(QUOTA_CODES.accountQuota), JSON.stringify(codes));
+    check("retryableCodes EXCLUDES UNKNOWN (account risk-control failures fast-fail)",
+      !codes.includes("UNKNOWN"), JSON.stringify(codes));
     check("retryableCodes has no duplicates",
       new Set(codes).size === codes.length);
 

@@ -1,5 +1,5 @@
 /**
- * 429 误判纠正层 —— host 侧对 peer 分类器的安全覆盖。
+ * 上游错误分诊层 —— host 侧对 peer 分类器的安全覆盖。
  *
  * 根因（对照 peer 源码 `@deepseek-ai/dsh-llm-pi-ai` 的 `classifyPiAiError`
  * 与 `@deepseek-ai/dsh-llm` 的 `isQuotaExceededError`，二者均为**非行号锚**
@@ -17,12 +17,18 @@
  * `QUOTA`（那是共享 Token Plan 池的硬耗尽，重试只会延长冷却窗口，见
  * ROADMAP §1 纪律）。
  *
+ * 小浣熊网关另有两类报文需要覆盖：
+ *   - 200108 / 200109 等账号级风控：不论 peer 判成什么，改成不可重试的
+ *     `UNKNOWN` 并保留原文，避免把风控当限频重试或被 UI 说成「额度已用尽」。
+ *   - 200103 `limiter_request_error`：报文不含 429 字样，改回 `RATE_LIMIT`
+ *     让退避重试生效。
+ *
  * 设计约束（对应 AGENTS.md 红线与并行纪律）：
  *   - 不动 vendor peer：peer 不在此插件 git 内，也不可被改。
  *   - 零 peer 依赖：纯函数 + 稳定协议字符串；peer 缺席（干净 checkout）时
  *     模块仍加载、测试仍跑，不破坏 `npm test` 离线门禁。
  *   - 只重写 `finish` chunk 的 `failure.code`，保留原始 `message` 以便排查，
- *     不触碰任何正常数据流，幂等（已是 RATE_LIMIT / 非 QUOTA 原样放行）。
+ *     不触碰任何正常数据流，幂等（已是目标码时原样放行）。
  *
  * 阅读顺序：本文件自上而下是「判据词表 → 纯判据 → 判据路径 → 布尔派生 →
  * 流出口改写」。对外契约在底部（`reclassifyStream` / `reclassifyFinish`），想找它
@@ -46,8 +52,27 @@ export const CODE = Object.freeze({
    */
   ACCOUNT_QUOTA: "ACCOUNT_QUOTA",
   /** 瞬时限频（peer retryPolicy 默认重试，本层把误判体拉回这里）。 */
-  RATE_LIMIT: "RATE_LIMIT"
+  RATE_LIMIT: "RATE_LIMIT",
+  /**
+   * 不可重试的通用失败码。宿主聊天 UI 对 QUOTA / ACCOUNT_QUOTA 会换成
+   * 「额度已用尽」的固定文案，对 UNKNOWN 则原样显示 failure.message。
+   */
+ UNKNOWN: "UNKNOWN"
 });
+
+/**
+ * 小浣熊网关的账号级风控标识。200108 / 200109 都可能被包装成
+ * `rate_limit_error`，单看 type 会被当作限频重试；命中后一律快失败。
+ * 除数字码外也认上游实报的中文措辞，兼容错误体未带 code 的情况。
+ */
+const RACCOON_RISK_CONTROL = /\b20010[89]\b|非官方客户端|账号已临时限制|异常调用|风控/;
+
+/**
+ * 小浣熊的并发槽限流标识。200103 的 `limiter_request_error` 报文不含
+ * `429` 或 `rate limit` 字样，宿主可能归为普通错误而不退避；识别后拉回
+ * `RATE_LIMIT`，交给本 provider 的退避重试策略。
+ */
+const RACCOON_LIMITER = /\b200103\b|limiter_request_error/i;
 
 // ─────────────────────────────────────────────────────────────────────────
 // 判据词表（集中在此，两个纯判据共用；改动前先看它被谁引用）
@@ -257,8 +282,9 @@ interface ErrorFinishChunk {
 /**
  * 把单个流 chunk 里的失败码在误判时纠正。
  *
- * 非 finish、非 error 终止、非 QUOTA，或已判为限频的，一律原样返回（新对象
- * 仅在确有纠正时创建，保持调用方对引用相等的预期）。
+ * 非 finish、非 error 终止，或未命中任何判据的原样返回。命中小浣熊风控改
+ * UNKNOWN，命中 200103 改 RATE_LIMIT，命中限频误判的 QUOTA 改 RATE_LIMIT。
+ * 已是目标码时不新建对象，保持调用方对引用相等的预期。
  * @param {object} chunk - harness 流协议 chunk。
  * @returns {object} 原 chunk 或 code 被纠正后的新 chunk。
  */
@@ -266,17 +292,33 @@ export function reclassifyFinish(chunk: unknown): unknown {
   if (!isErrorFinish(chunk)) return chunk;
   const errorChunk = chunk as ErrorFinishChunk;
   const reason = errorChunk.reason;
-  // raccoon-restriction-guard: 上游账号风控(200109 非官方客户端访问)归入账户级不可重试码，
-  // 否则 DSH 按 RATE_LIMIT 连试 8 次，等于在封禁窗口里继续放大调用量。
-  const restrictionFailure = reason?.failure;
-  if (typeof restrictionFailure?.message === "string" && /200109|非官方客户端|账号已临时限制/.test(restrictionFailure.message)) {
+  const failure = reason?.failure;
+  if (failure === undefined) return chunk;
+  const message = typeof failure.message === "string" ? failure.message : "";
+
+  // raccoon-restriction-guard: 上游账号风控（200108 / 200109）必须快失败，
+  // 否则 DSH 按 RATE_LIMIT 连试 8 次，会在封禁窗口里继续放大调用量。用
+  // UNKNOWN 而不是 QUOTA / ACCOUNT_QUOTA：前者不在 retryableCodes 里，且
+  // 聊天 UI 会原样显示上游的限制说明；后两者会被 UI 统一替换成「额度已用尽」。
+  // 先于限流分支判定：同时带两类标识时宁可保守停手，也不继续撞风控。
+  if (RACCOON_RISK_CONTROL.test(message)) {
+    if (failure.code === CODE.UNKNOWN) return chunk;
     return {
       ...errorChunk,
-      reason: { ...reason, failure: { ...restrictionFailure, code: CODE.ACCOUNT_QUOTA } }
+      reason: { ...reason, failure: { ...failure, code: CODE.UNKNOWN } }
     };
   }
-  const failure = reason?.failure;
-  if (failure === undefined || !shouldReclassifyQuotaToRate(failure)) return chunk;
+
+  // 200103 是并发槽限流，按瞬时 RATE_LIMIT 退避。peer 已判对时保持幂等。
+  if (RACCOON_LIMITER.test(message)) {
+    if (failure.code === CODE.RATE_LIMIT) return chunk;
+    return {
+      ...errorChunk,
+      reason: { ...reason, failure: { ...failure, code: CODE.RATE_LIMIT } }
+    };
+  }
+
+  if (!shouldReclassifyQuotaToRate(failure)) return chunk;
   // 纠正为 RATE_LIMIT：保留 message，仅改 code 以驱动 peer 的退避重试。
   return {
     ...errorChunk,
