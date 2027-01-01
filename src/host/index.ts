@@ -237,7 +237,9 @@ function apply(ctx: any, config: any = {}, deps: HostDeps = {}) {
   // no Raccoon provider.
   const raccoonSwitch = createFileRaccoonStore({ profile, logger: ctx.logger });
   // The read-only official-App source (§6.1.11), also default OFF: this switch
-  // gates whether the Host may look at `~/.box-agent/config/auth.json` at all.
+  // gates whether the Host may look at the desktop App's auth.json at all
+  // (`~/.office-raccoon/agent/config/auth.json` for 1.3.3+, falling back to
+  // `~/.box-agent/config/auth.json` when only the legacy file is present).
   // It is not a source selector — `raccoon-store.ts` answers
   // "fresh desktop file, else the scanned pair" per read, so no login is ever
   // replaced by a toggle and turning it off costs nothing to undo.

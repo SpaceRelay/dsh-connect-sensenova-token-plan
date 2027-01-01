@@ -3,9 +3,9 @@
  * (ROADMAP §6.1.11 — the owner's 2026-11-17 reversal of §6.1.10's blanket
  * "不做" on importing it).
  *
- * What this is: the App writes `~/.box-agent/config/auth.json` for its local
- * agent, and the `access_token` in it is a gateway credential of the SAME
- * auth domain this plugin's second upstream already talks to
+ * What this is: the App writes its login state for its local agent, and the
+ * `access_token` in it is a gateway credential of the SAME auth domain this
+ * plugin's second upstream already talks to
  * (`xiaohuanxiong.com`). Measured 2026-11-17 on a real install, read-only
  * requests only:
  *
@@ -45,6 +45,7 @@
  *
  * @module dsh-connect-sensenova-token-plan/raccoon-desktop-creds
  */
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { readFile, stat } from "node:fs/promises";
@@ -52,17 +53,21 @@ import { obj, str } from "./util.ts";
 import { decodeRaccoonJwtExpMs } from "./raccoon-http.ts";
 
 /**
- * The App's own override for where its agent state lives (archived contract §1,
- * confirmed against the current install): `BOX_AGENT_CONFIG_DIR` replaces the
- * whole `<home>/.box-agent/config` directory, not just its tail.
+ * The App's own override for where its agent state lives (archived contract §1):
+ * `BOX_AGENT_CONFIG_DIR` replaces the whole config directory, not just its
+ * tail. It stays the highest-priority, exclusive override for older and newer
+ * desktop builds alike.
  */
 export const RACCOON_DESKTOP_DIR_ENV = "BOX_AGENT_CONFIG_DIR";
 
 /** The file name inside that directory (fixed by the App's writer). */
 export const RACCOON_DESKTOP_FILE = "auth.json";
 
-/** The directory segment the App uses when the env override is absent. */
-export const RACCOON_DESKTOP_HOME_DIR = ".box-agent";
+/** The profile directory used by the current App (1.3.3+). */
+export const RACCOON_DESKTOP_HOME_DIR = ".office-raccoon";
+
+/** The profile directory used by older App builds; read only as a fallback. */
+export const RACCOON_DESKTOP_LEGACY_HOME_DIR = ".box-agent";
 
 /** Origin marker: the live credential came from the App's file. */
 export const RACCOON_ORIGIN_DESKTOP = "desktop-file";
@@ -116,16 +121,29 @@ export type RaccoonDesktopReasonValue = typeof RACCOON_DESKTOP_REASON[keyof type
 let cache: { key: string; value: any } | null = null;
 
 /**
- * Where this build looks for the App's credential file.
+ * Where this build looks for the App's credential file. An explicit
+ * `BOX_AGENT_CONFIG_DIR` is authoritative. Without it, prefer the current
+ * App's `.office-raccoon/agent/config/auth.json`; only when that file does
+ * not exist fall back to the legacy `.box-agent/config/auth.json`. If neither
+ * exists, return the current path so the caller reports `missing`.
+ *
+ * The fallback is decided by presence, not by parsing: a present current file
+ * that is corrupt or expired stays authoritative and never silently serves a
+ * possibly stale legacy login. When the App later creates the current file,
+ * the next read switches to it because the read cache is keyed by path too.
  * @param {object} [options]
  * @param {Record<string, string|undefined>} [options.env] - defaults to `process.env`.
  * @param {string} [options.home] - defaults to `os.homedir()`.
+ * @param {(path: string) => boolean} [options.exists] - path-presence probe (tests).
  * @returns {string} the absolute `auth.json` path.
  */
-export function raccoonDesktopAuthPath({ env = process.env, home = homedir() }: { env?: Record<string, string | undefined>; home?: string } = {}) {
+export function raccoonDesktopAuthPath({ env = process.env, home = homedir(), exists = existsSync }: { env?: Record<string, string | undefined>; home?: string; exists?: (path: string) => boolean } = {}) {
   const override = str(env?.[RACCOON_DESKTOP_DIR_ENV], "").trim();
-  const dir = override !== "" ? override : join(str(home, ""), RACCOON_DESKTOP_HOME_DIR, "config");
-  return join(dir, RACCOON_DESKTOP_FILE);
+  if (override !== "") return join(override, RACCOON_DESKTOP_FILE);
+  const homeDir = str(home, "");
+  const current = join(homeDir, RACCOON_DESKTOP_HOME_DIR, "agent", "config", RACCOON_DESKTOP_FILE);
+  const legacy = join(homeDir, RACCOON_DESKTOP_LEGACY_HOME_DIR, "config", RACCOON_DESKTOP_FILE);
+  return exists(current) || !exists(legacy) ? current : legacy;
 }
 
 /**
@@ -176,6 +194,7 @@ export function raccoonDesktopCredentialFrom(parsed: unknown, now: () => number 
  * @param {Record<string, string|undefined>} [options.env] - environment for the path override.
  * @param {string} [options.home] - home directory for the default path.
  * @param {string} [options.path] - explicit file path (tests; skips derivation).
+ * @param {(path: string) => boolean} [options.exists] - path-presence probe used during derivation (tests).
  * @param {object} [options.fs] - injected `{ readFile, stat }` (tests).
  * @param {() => number} [options.now] - the clock.
  * @param {number} [options.leadMs] - freshness margin, default {@link RACCOON_DESKTOP_LEAD_MS}.
@@ -186,6 +205,7 @@ export async function readRaccoonDesktopCredential(options: {
   env?: Record<string, string | undefined>;
   home?: string;
   path?: string;
+  exists?: (path: string) => boolean;
   fs?: { readFile?: (path: string, encoding: string) => Promise<string>; stat?: (path: string) => Promise<any> };
   now?: () => number;
   leadMs?: number;
@@ -200,7 +220,8 @@ export async function readRaccoonDesktopCredential(options: {
   const statImpl = options.fs?.stat ?? stat;
   const path = options.path ?? raccoonDesktopAuthPath({
     ...(options.env !== undefined ? { env: options.env } : {}),
-    ...(options.home !== undefined ? { home: options.home } : {})
+    ...(options.home !== undefined ? { home: options.home } : {}),
+    ...(options.exists !== undefined ? { exists: options.exists } : {})
   });
 
   let info = null;

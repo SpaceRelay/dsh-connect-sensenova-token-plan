@@ -78,6 +78,8 @@ import {
   forgetRaccoonDesktopCache,
   RACCOON_DESKTOP_REASON,
   RACCOON_DESKTOP_DIR_ENV,
+  RACCOON_DESKTOP_HOME_DIR,
+  RACCOON_DESKTOP_LEGACY_HOME_DIR,
   RACCOON_DESKTOP_MAX_BYTES,
   RACCOON_ORIGIN_DESKTOP,
   RACCOON_ORIGIN_QR
@@ -2045,26 +2047,39 @@ function section(title) {
 {
   section("official-App read-only source (raccoon-desktop-creds.ts)");
   try {
-    const { mkdtempSync, rmSync, writeFileSync, utimesSync } = await import("node:fs");
+    const { mkdirSync, mkdtempSync, rmSync, writeFileSync, utimesSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
-    const { join } = await import("node:path");
+    const { dirname, join } = await import("node:path");
     const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
     const nowSec = Math.floor(Date.now() / 1000);
     // Three segments, payload in the middle: the exp reader indexes part 2, so a
     // four-part fixture decodes to "no expiry" rather than to the test's own claim.
     const jwt = (expSeconds) => "eyJhbGciOiJIUzI1NiJ9." + b64({ exp: expSeconds }) + ".sig";
     const APP_TOKEN = jwt(nowSec + 30 * 24 * 3600);
+    const LEGACY_APP_TOKEN = jwt(nowSec + 29 * 24 * 3600);
 
     // The path contract: the env override replaces the WHOLE config directory
-    // (the archived contract's semantics), otherwise <home>/.box-agent/config.
-    check("the default path is the App's config directory",
-      raccoonDesktopAuthPath({ env: {}, home: "/home/x" }).endsWith(join("x", ".box-agent", "config", "auth.json")),
-      raccoonDesktopAuthPath({ env: {}, home: "/home/x" }));
-    check(RACCOON_DESKTOP_DIR_ENV + " overrides the config directory",
-      raccoonDesktopAuthPath({ env: { [RACCOON_DESKTOP_DIR_ENV]: join("/tmp", "boxcfg") }, home: "/home/x" }) === join("/tmp", "boxcfg", "auth.json"),
-      raccoonDesktopAuthPath({ env: { [RACCOON_DESKTOP_DIR_ENV]: join("/tmp", "boxcfg") }, home: "/home/x" }));
+    // and has no fallback. Without it, Raccoon 1.3.3+ writes under
+    // <home>/.office-raccoon/agent/config; the old .box-agent/config is read
+    // only while the new file is absent.
+    const testHome = "/home/x";
+    const currentAuth = join(testHome, RACCOON_DESKTOP_HOME_DIR, "agent", "config", "auth.json");
+    const legacyAuth = join(testHome, RACCOON_DESKTOP_LEGACY_HOME_DIR, "config", "auth.json");
+    const pathWhen = (present) => raccoonDesktopAuthPath({ env: {}, home: testHome, exists: (path) => present.includes(path) });
+    check("with neither file present the reader asks for the current App path",
+      pathWhen([]) === currentAuth, pathWhen([]));
+    check("a present current path wins even when a legacy file also exists",
+      pathWhen([currentAuth, legacyAuth]) === currentAuth, pathWhen([currentAuth, legacyAuth]));
+    check("a missing current path falls back to an existing legacy file",
+      pathWhen([legacyAuth]) === legacyAuth, pathWhen([legacyAuth]));
+    const overrideDir = join("/tmp", "boxcfg");
+    const overrideAuth = join(overrideDir, "auth.json");
+    check(RACCOON_DESKTOP_DIR_ENV + " overrides the whole config directory, even when home files exist",
+      raccoonDesktopAuthPath({ env: { [RACCOON_DESKTOP_DIR_ENV]: overrideDir }, home: testHome, exists: () => true }) === overrideAuth);
+    check("a non-empty override is used even when its own file is absent (no fallback to home)",
+      raccoonDesktopAuthPath({ env: { [RACCOON_DESKTOP_DIR_ENV]: overrideDir }, home: testHome, exists: (path) => path !== overrideAuth }) === overrideAuth);
     check("an empty override does not hijack the default (a stray env must not blind the reader)",
-      raccoonDesktopAuthPath({ env: { [RACCOON_DESKTOP_DIR_ENV]: "   " }, home: "/home/x" }).endsWith(join(".box-agent", "config", "auth.json")));
+      raccoonDesktopAuthPath({ env: { [RACCOON_DESKTOP_DIR_ENV]: "   " }, home: testHome, exists: (path) => path === legacyAuth }) === legacyAuth);
 
     // The credential projection. Two fields are set by this plugin rather than
     // copied from the file, and BOTH are load-bearing:
@@ -2124,6 +2139,54 @@ function section(title) {
       (await readRaccoonDesktopCredential({ path: file, noCache: true })).reason === RACCOON_DESKTOP_REASON.TOO_LARGE);
     writeAppFile({ access_token: APP_TOKEN });
     rmSync(dir, { recursive: true, force: true });
+
+    // End-to-end path selection on a real temporary home. The cache is kept on
+    // purpose: moving from a legacy login to the current App file (and back)
+    // must not serve the previous path's cached credential.
+    const appHome = mkdtempSync(join(tmpdir(), "raccoon-desktop-home-"));
+    try {
+      const currentFile = join(appHome, RACCOON_DESKTOP_HOME_DIR, "agent", "config", "auth.json");
+      const legacyFile = join(appHome, RACCOON_DESKTOP_LEGACY_HOME_DIR, "config", "auth.json");
+      const writeAt = (target, payload) => {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, typeof payload === "string" ? payload : JSON.stringify(payload), "utf8");
+      };
+      const readHome = () => readRaccoonDesktopCredential({ env: {}, home: appHome });
+      forgetRaccoonDesktopCache();
+      check("an empty home reads as missing without touching a real profile",
+        (await readHome()).reason === RACCOON_DESKTOP_REASON.MISSING);
+      writeAt(legacyFile, { access_token: LEGACY_APP_TOKEN, office_identity: "personal" });
+      const fromLegacy = await readHome();
+      check("a legacy-only home still serves the old App login",
+        fromLegacy.ok === true && fromLegacy.credential.accessToken === LEGACY_APP_TOKEN, JSON.stringify({ ok: fromLegacy.ok, reason: fromLegacy.reason }));
+      writeAt(currentFile, { access_token: APP_TOKEN, office_identity: "personal" });
+      const fromCurrent = await readHome();
+      check("once the current App file exists it wins over the cached legacy login",
+        fromCurrent.ok === true && fromCurrent.credential.accessToken === APP_TOKEN, JSON.stringify({ ok: fromCurrent.ok, reason: fromCurrent.reason }));
+      rmSync(currentFile);
+      const backToLegacy = await readHome();
+      check("removing the current file falls back to the legacy login again",
+        backToLegacy.ok === true && backToLegacy.credential.accessToken === LEGACY_APP_TOKEN, JSON.stringify({ ok: backToLegacy.ok, reason: backToLegacy.reason }));
+
+      writeAt(currentFile, { access_token: APP_TOKEN, office_identity: "personal" });
+      const customDir = join(appHome, "custom-config");
+      const customToken = jwt(nowSec + 27 * 24 * 3600);
+      writeAt(join(customDir, "auth.json"), { access_token: customToken });
+      const fromOverride = await readRaccoonDesktopCredential({ env: { [RACCOON_DESKTOP_DIR_ENV]: customDir }, home: appHome, noCache: true });
+      check("the env override reads its own file ahead of both home locations",
+        fromOverride.ok === true && fromOverride.credential.accessToken === customToken, JSON.stringify({ ok: fromOverride.ok, reason: fromOverride.reason }));
+      const missingOverride = await readRaccoonDesktopCredential({ env: { [RACCOON_DESKTOP_DIR_ENV]: join(appHome, "no-such-override") }, home: appHome, noCache: true });
+      check("a missing env override reports missing and never falls back to home",
+        missingOverride.ok === false && missingOverride.reason === RACCOON_DESKTOP_REASON.MISSING, JSON.stringify(missingOverride));
+
+      writeAt(currentFile, "{oops");
+      const corruptCurrent = await readRaccoonDesktopCredential({ env: {}, home: appHome, noCache: true });
+      check("a present but corrupt current file is reported as malformed, not masked by legacy",
+        corruptCurrent.ok === false && corruptCurrent.reason === RACCOON_DESKTOP_REASON.MALFORMED, JSON.stringify(corruptCurrent));
+    } finally {
+      forgetRaccoonDesktopCache();
+      rmSync(appHome, { recursive: true, force: true });
+    }
     forgetRaccoonDesktopCache();
   } catch (error) {
     fail("official-App read-only source", error);
